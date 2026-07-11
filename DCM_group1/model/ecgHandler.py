@@ -5,7 +5,7 @@ import struct
 class ECGHandler():
     def __init__(self):
         self.ser = serial.Serial()
-        self.ser.baudrate = 115200   #this is taken from tutorial, not sure if ours is the same?
+        self.ser.baudrate = 9600   # matches Simulink Serial Receive block on FRDM-K64F
         self.ser.port = 'COM3'
         self.req = b'\x47'      #send REQUEST to receive ECG data
         self.sync = b'\x16'     #is at the start of any data packet
@@ -38,7 +38,7 @@ class ECGHandler():
     def changePort(self,port):
         v = 0
         try:
-            if self.ser.is_open():
+            if self.ser.is_open:
                 self.ser.close()
                 v = 1
             self.ser.port = port
