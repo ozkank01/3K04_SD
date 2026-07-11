@@ -1,13 +1,10 @@
-
-from logging import root
-from pickle import FALSE
 import tkinter as tk
 from tkinter import ttk
 
-from numpy import true_divide
+import serial.tools.list_ports
 
 from model.DataManager import DataManager
-from model.UserClass import User
+from model.ecgHandler import ECGHandler
 from model.paceInterface import PaceInterface
 
 from pages.LoginPage import LoginPage
@@ -30,6 +27,7 @@ class DcmController:
         self.currUser = None
         self.dataManager = DataManager()
         self.paceInterface = PaceInterface()
+        self.ecgHandler = ECGHandler()
         
 
         #container for pages
@@ -45,12 +43,13 @@ class DcmController:
         self.connect = ttk.Progressbar(self.bttmBar,orient='horizontal',mode='indeterminate',length=200)
         self.connectLabel = ttk.Label(self.bttmBar,text='Connecting to Pacemaker...',)
         self.port = tk.StringVar(self.bttmBar)
-        self.port.set('COM3')
-        self.ports = ['COM3']
+        self.ports = self._getAvailablePorts()
+        default_port = self.ports[0]
+        self.port.set(default_port)
         self.selectPort = ttk.OptionMenu(
             self.bttmBar,
             self.port,
-            'COM3',
+            default_port,
             *self.ports
         )
         self.butPort = ttk.Button(self.bttmBar,text="Submit",command=self.changePort)
@@ -123,8 +122,6 @@ class DcmController:
             prevPage.grid_remove()
 
         if self.currUser:
-            print(5)
-            #progressbar displays current connection status
             self.disconnected()
 
        
@@ -132,13 +129,28 @@ class DcmController:
 
     
 
+    def _getAvailablePorts(self):
+        ports = [port.device for port in serial.tools.list_ports.comports()]
+        return ports if ports else ['COM3']
+
+    def _setupAuthenticatedSession(self):
+        self.bttmBar.grid(column=2, padx=10, pady=10)
+        if self.navBar is None:
+            self.navBar = NavBar(self.root, self)
+            self.navSeparator = ttk.Separator(self.root, orient="vertical")
+            self.navSeparator.grid(row=0, column=1, rowspan='2', padx=(0, 20), sticky="NS")
+
     #-------------Bottom Bar Logic---------------
     def logout(self):
-        self.currUser =None
+        self.currUser = None
         self.moveToPage("WelcomePage")
         self.bttmBar.grid_remove()
-        self.navBar.destroy()
-        self.navBar  =None
+        if self.navBar is not None:
+            self.navBar.destroy()
+            self.navBar = None
+        if hasattr(self, 'navSeparator') and self.navSeparator is not None:
+            self.navSeparator.destroy()
+            self.navSeparator = None
 
 
     #-------------login page logic---------------
@@ -152,11 +164,7 @@ class DcmController:
                 return -1 
             
             self.currUser = self.dataManager.getUserDict(username)
-            self.bttmBar.grid(column=2, padx =10, pady=10)
-
-            self.navBar =NavBar(self.root,self)
-            self.navSeparator = ttk.Separator(self.root, orient= "vertical")
-            self.navSeparator.grid(row =0,column = 1,rowspan ='2',padx=(0, 20), sticky="NS")
+            self._setupAuthenticatedSession()
             self.moveToPage("ParamsPage")
             return 1
         
@@ -196,8 +204,9 @@ class DcmController:
         
         #registers accepted input
         self.dataManager.addUser(username=username, password=password)
-        self.moveToPage("ParamsPage")
         self.currUser = self.dataManager.getUserDict(username)
+        self._setupAuthenticatedSession()
+        self.moveToPage("ParamsPage")
         return 1
         
     
@@ -248,44 +257,30 @@ class DcmController:
     def receive(self):
         return self.paceInterface.receiveParams()
 
-    # this function will verify information relay is occurring properly
-    '''def echo(self):
+    def _paramMatches(self, key, received, expected):
+        if key == 'paceMode':
+            return received == self.paceModes[expected]
+        return abs(float(received) - float(expected)) < 0.01
+
+    def echo(self):
         self.connected()
         self.sendToPacemaker()
         data = self.receive()
         err = 0
         for key in self.keys:
             err += 1
-            # SPECIAL CASE FOR MODES
-            if (key == 'paceMode'):
-                if (self.paceInterface.decodeParam(data,key) != self.paceModes[self.currUser[key]]):
-                    # value of paceModes dictionary (ie 1, 2, 3, 4) is not consistent between database + pacemaker
-                    self.disconnected()
-                    return err
-            elif (self.paceInterface.decodeParam(data,key) != self.currUser[key]):
-                # values stored on pacemaker and in database are not consistent
+            received = self.paceInterface.decodeParam(data, key)
+            expected = self.currUser[key]
+            if not self._paramMatches(key, received, expected):
                 self.disconnected()
                 return err
         self.disconnected()
-        return 0    # if all values are consistent, we can return 0 (passed test!)'''
-
-    def echo(self):
-        self.connected()
-        self.sendToPacemaker()
-        data = self.receive()
-        for key in self.keys:
-            # SPECIAL CASE FOR MODES
-            if (key == 'paceMode'):
-                print(self.paceInterface.decodeParam(data,key) + " // " + self.paceModes[self.currUser[key]])
-            else:
-                # values stored on pacemaker and in database are not consistent
-                print(self.paceInterface.decodeParam(data,key) + " // " + self.currUser[key])
-        return 0    # if all values are consistent, we can return 0 (passed test!)
-
+        return 0
 
     def changePort(self):
-        self.paceInterface.changePort()
-        self.ecgHandler.changePort()
+        port = self.port.get()
+        self.paceInterface.changePort(port)
+        self.ecgHandler.changePort(port)
 
 
 

@@ -10,7 +10,7 @@ class PaceInterface():
     
     def __init__(self):
         self.ser = serial.Serial()
-        self.ser.baudrate = 115200   #this is taken from tutorial, not sure if ours is the same?
+        self.ser.baudrate = 9600   # matches Simulink Serial Receive block on FRDM-K64F
         self.ser.port = 'COM3'
         self.start = b'\x16'    #INITIALIZE serial comm.
         self.sync = b'\x22'     #RECEIVE info from pacemaker
@@ -75,7 +75,7 @@ class PaceInterface():
     def changePort(self,port):
         v = 0
         try:
-            if self.ser.is_open():
+            if self.ser.is_open:
                 self.ser.close()
                 v = 1
             self.ser.port = port

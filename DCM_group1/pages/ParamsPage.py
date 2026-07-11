@@ -1,6 +1,22 @@
 from tkinter import ttk
 import tkinter as tk
 
+ECHO_ERROR_LABELS = {
+    1: "pace mode",
+    2: "lower rate limit",
+    3: "ventricular pulse width",
+    4: "ventricular pulse amplitude",
+    5: "ventricular sensitivity",
+    6: "ventricular refractory period",
+    7: "atrial pulse width",
+    8: "atrial amplitude",
+    9: "atrial sensitivity",
+    10: "atrial refractory period",
+}
+
+def echoErrorLabel(flag):
+    return ECHO_ERROR_LABELS.get(flag, "parameter")
+
 #ParamUtil class: Utility class used to display each parameter to view and modify
 class ParamUtil(tk.Frame):
 
@@ -61,42 +77,13 @@ class ParamUtil(tk.Frame):
     #this function updates info in database AND sends the value to the pacemaker
     def sendF(self):
         v = 0
-        if self.key == 'lowRlimit' or self.key == 'ventPulseW' or self.key == 'aPulseW':
-            v = int(self.value.get())     #these parameters only take the datatype INT
+        if self.key in ('lowRlimit', 'ventPulseW', 'aPulseW', 'vRP', 'aRP'):
+            v = int(self.value.get())
         else:
             v = float(self.value.get())
         self.controller.changePara(self.key,v)
         flag = self.controller.echo()
-        temp_str = ''
-
-        # SETTING ERROR MESSAGES
-        if (flag == 1):
-            # pacemode inconsistent
-            temp_str = "pace mode"
-        elif (flag == 2):
-            # lower rate limit inconsistent
-            temp_str = "lower rate limit"
-        elif (flag == 3):
-            # vent pulse width inconsistent
-            temp_str = "ventricular pulse width"
-        elif (flag == 4):
-            # vent amplitude inconsistent
-            temp_str = "ventricular pulse amplitude"
-        elif (flag == 5):
-            # vent sensitivity inconsistent
-            temp_str = "ventricular sensitivity"
-        elif (flag == 6):
-            # vrp inconsistent
-            temp_str = "ventricular refractory period"
-        elif (flag == 7):
-            # atrial pulse width inconsistent
-            temp_str = "atrial pulse width"
-        elif (flag == 8):
-            # atrial sensitivity inconsistent
-            temp_str = "atrial sensitivity"
-        elif (flag == 9):
-            # arp inconsistent
-            temp_str = "atrial refractory period"
+        temp_str = echoErrorLabel(flag)
         
         # PROCEDURE IF SERIAL COMM CAUSED AN ERROR
         if (flag > 0):
@@ -179,6 +166,8 @@ class ParamsPage(tk.Frame):
         self.vt_amp = self.createParam(label1="Ventricular Amplitude:",r1=5,key1='ventAmp')
         self.vt_p_w = self.createParam(label1="Ventricular Pulse Width:",r1=6,key1='ventPulseW')
         self.vrp = self.createParam(label1="Ventricular Refractory Period:",r1=7,key1='vRP')
+        self.at_sens = self.createParam(label1="Atrial Sensitivity:",r1=8,key1='atSens')
+        self.vent_sens = self.createParam(label1="Ventricular Sensitivity:",r1=8,key1='ventSens')
 
         self.grid()
 
@@ -187,36 +176,7 @@ class ParamsPage(tk.Frame):
         selected = self.mode.get()
         self.controller.changePara('paceMode',selected)
         flag = self.controller.echo()
-        temp_str = ''
-
-        # SETTING ERROR MESSAGES
-        if (flag == 1):
-            # pacemode inconsistent
-            temp_str = "pace mode"
-        elif (flag == 2):
-            # lower rate limit inconsistent
-            temp_str = "lower rate limit"
-        elif (flag == 3):
-            # vent pulse width inconsistent
-            temp_str = "ventricular pulse width"
-        elif (flag == 4):
-            # vent amplitude inconsistent
-            temp_str = "ventricular pulse amplitude"
-        elif (flag == 5):
-            # vent sensitivity inconsistent
-            temp_str = "ventricular sensitivity"
-        elif (flag == 6):
-            # vrp inconsistent
-            temp_str = "ventricular refractory period"
-        elif (flag == 7):
-            # atrial pulse width inconsistent
-            temp_str = "atrial pulse width"
-        elif (flag == 8):
-            # atrial sensitivity inconsistent
-            temp_str = "atrial sensitivity"
-        elif (flag == 9):
-            # arp inconsistent
-            temp_str = "atrial refractory period"
+        temp_str = echoErrorLabel(flag)
         try:
             self.err.grid_remove()
         except:
@@ -256,16 +216,20 @@ class ParamsPage(tk.Frame):
         self.vt_p_w.grid_remove()
         self.arp.grid_remove()
         self.vrp.grid_remove()
+        self.at_sens.grid_remove()
+        self.vent_sens.grid_remove()
         self.at_amp.grid()
         self.at_p_w.grid()
         
-    # For AAI: Atrial amplitude, atrial pulse width + ARP
+    # For AAI: Atrial amplitude, atrial pulse width, atrial sensitivity + ARP
     def modeAAI(self):
         self.vt_amp.grid_remove()
         self.vt_p_w.grid_remove()
         self.vrp.grid_remove()
+        self.vent_sens.grid_remove()
         self.at_amp.grid()
         self.at_p_w.grid()
+        self.at_sens.grid()
         self.arp.grid()
         
     # For VOO: Ventricular amplitude + ventricular pulse width
@@ -274,16 +238,20 @@ class ParamsPage(tk.Frame):
         self.at_p_w.grid_remove()
         self.arp.grid_remove()
         self.vrp.grid_remove()
+        self.at_sens.grid_remove()
+        self.vent_sens.grid_remove()
         self.vt_amp.grid()
         self.vt_p_w.grid()
         
-    # For VVI: Ventricular amplitude, ventricular pulse width + VRP
+    # For VVI: Ventricular amplitude, ventricular pulse width, ventricular sensitivity + VRP
     def modeVVI(self):
         self.at_amp.grid_remove()
         self.at_p_w.grid_remove()
         self.arp.grid_remove()
+        self.at_sens.grid_remove()
         self.vt_amp.grid()
         self.vt_p_w.grid()
+        self.vent_sens.grid()
         self.vrp.grid()
         
 
